@@ -1,4 +1,5 @@
 import { getEngine } from '../core/audio';
+import { native, saveNative } from '../core/native';
 import { load, save } from '../core/storage';
 import { h } from '../core/dom';
 import { localPoint } from '../core/rotate';
@@ -446,7 +447,9 @@ export function mountPiano(root: HTMLElement, goHome: () => void, openGames = fa
   }
 
   function download(r: Recording) {
-    const url = URL.createObjectURL(new Blob([toMidiFile(r.events) as BlobPart], { type: 'audio/midi' }));
+    const blob = new Blob([toMidiFile(r.events) as BlobPart], { type: 'audio/midi' });
+    if (native) { void saveNative(`${r.name}.mid`, blob); return; }
+    const url = URL.createObjectURL(blob);
     const a = h('a', { href: url, download: `${r.name}.mid` });
     a.click();
     URL.revokeObjectURL(url);
@@ -754,7 +757,8 @@ export function mountPiano(root: HTMLElement, goHome: () => void, openGames = fa
         }),
         slider('Beat speed (BPM)', s.bpm, 40, 200, 5, (v) => { s.bpm = v; }),
         segmented('Beats in a bar', [['3', '3'], ['4', '4'], ['6', '6']], String(s.beats), (v) => { s.beats = Number(v); persist(); }),
-        fullscreen, midi,
+        // The Android app is always full screen, and its WebView has no MIDI support.
+        ...(native ? [] : [fullscreen, midi]),
         h('p', { class: 'small' }, `Sound delay reported by the browser: ${engine.latencyMs} ms`),
         h('p', { class: 'small' }, 'Piano sound: Salamander Grand Piano by Alexander Holm (CC BY 3.0).'),
       );

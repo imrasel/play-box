@@ -1,4 +1,5 @@
 import { h } from './dom';
+import { native } from './native';
 import { btn } from './ui';
 
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -17,7 +18,7 @@ window.addEventListener('appinstalled', () => {
   refresh?.();
 });
 
-export const isInstalled = () =>
+export const isInstalled = () => !!native ||
   matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 

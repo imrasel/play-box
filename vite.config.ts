@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // Relative paths let the app run from any host or sub-folder.
   base: './',
   plugins: [
     VitePWA({
+      // The Android app ships every file inside it, so it needs no service worker.
+      disable: mode === 'android',
       registerType: 'autoUpdate',
       manifest: {
         name: 'PlayBox',
@@ -30,4 +32,4 @@ export default defineConfig({
       },
     }),
   ],
-});
+}));

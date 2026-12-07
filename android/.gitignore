@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+# The web app is copied in by `npm run android`; it is never committed.
+app/src/main/assets/
+# Release signing stays on this machine. Back it up: losing it means no more updates.
+keystore.properties
+*.jks

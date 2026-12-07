@@ -1,3 +1,5 @@
+import { native } from './native';
+
 const IDLE_LIMIT = 3 * 60 * 1000;
 
 let lock: WakeLockSentinel | null = null;
@@ -5,6 +7,11 @@ let asking = false;
 let lastTouch = 0;
 
 async function hold() {
+  if (native) {
+    native.keepAwake(true);
+    document.documentElement.dataset.awake = 'yes';
+    return;
+  }
   if (lock || asking || document.visibilityState !== 'visible') return;
   asking = true;
   try {
@@ -33,6 +40,10 @@ export function keepAwake() {
     if (document.visibilityState === 'visible') touched();
   });
   setInterval(() => {
+    if (native && document.documentElement.dataset.awake && Date.now() - lastTouch >= IDLE_LIMIT) {
+      native.keepAwake(false);
+      delete document.documentElement.dataset.awake;
+    }
     if (lock && Date.now() - lastTouch >= IDLE_LIMIT) void lock.release();
   }, 5000);
   touched();

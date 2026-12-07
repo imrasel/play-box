@@ -24,7 +24,7 @@ These came from real decisions. Keep to them unless the owner changes them.
 - Never use the names or artwork of Perfect Piano, Fruit Ninja, or other existing apps.
 - Never write copyrighted melodies into the app. Bollywood, modern Bangla and film songs reach it through the MIDI import, or as notes the owner supplies.
 - Do not add Jana Gana Mana (India's anthem).
-- Keep the piano credit: Salamander Grand Piano by Alexander Holm, CC BY 3.0. It appears in Piano Setup and the README. Amar Shonar Bangla's source is credited in `src/piano/songs.ts`.
+- Keep the piano credit: Salamander Grand Piano by Alexander Holm, CC BY 3.0. It appears in Piano Setup and the README. The same goes for the guitar credit (tonejs-instruments by Nicholaus Brosowsky, CC BY 3.0) in Guitar Setup and the README. Amar Shonar Bangla's source is credited in `src/piano/songs.ts`.
 - Beats named "style" are drum-machine versions of traditional rhythms, not recordings.
 
 **For the code**
@@ -46,6 +46,20 @@ To watch a browser check run in a visible Chrome window, which the owner prefers
     npm run build && npx vite preview --port 4199
     SHOW=1 node scripts/e2e-games.mjs /tmp
 
+## Android app
+
+`android/` is a small native wrapper (plain Java, no AndroidX or Kotlin, so the APK stays small). It shows the built web app full screen in a WebView, landscape, with no internet permission.
+
+    npm run android              # release APK into android/app/build/outputs/apk/release/, prints its size
+    npm run android -- install   # also installs it on the phone or emulator adb sees
+
+- The web app is built with `--mode android` into `android/app/src/main/assets/www` (not committed). That mode turns off the service worker; everything is already inside the APK.
+- `MainActivity.java` serves those files from `https://appassets.androidplatform.net/`, so storage, audio and modules behave as on the web. It hides the system bars, passes the camera cutout to CSS as `--screen-*`, maps Back to "go home, then leave" and opens the file picker for MIDI import.
+- `Bridge.java` is `window.PlayBoxAndroid`, typed in `src/core/native.ts`: keep the screen on (WebView has no Wake Lock) and save MIDI to Downloads. Inside the app `isInstalled()` is true, so no Install button, and Full screen and MIDI keyboard are hidden in Piano Setup.
+- Release signing: `android/release.jks` + `android/keystore.properties`, both gitignored and only on the PC that made them. Copy both to the other PC by hand and keep a backup: without them no update can be installed over the app or sent to Play. With them missing, release builds fall back to the debug key.
+- Raise `versionCode` and `versionName` in `android/app/build.gradle.kts` for every release.
+- Debug builds (`cd android && ./gradlew assembleDebug`) can be inspected at chrome://inspect.
+
 ## Layout
 
     src/
@@ -53,24 +67,27 @@ To watch a browser check run in a visible Chrome window, which the owner prefers
       modules.ts       Every screen in the app. Add new ones here
       style.css        All styles, including safe areas and rotation
       core/
+        native.ts      The Android app's bridge; undefined on the web
         audio.ts       Shared sound engine; pauses all sound when the app is hidden
         awake.ts       Keeps the screen on until 3 minutes pass with no touch
         dom.ts         h(): small element builder
         install.ts     Install button, iPhone steps, fullscreen on Android
         rotate.ts      Converts touches on the turned screen back to app coordinates
+        samples.ts     Loads a set of recorded notes and pitches them to any note
         safe-space.ts  Measures the space browser bars really take on each phone
         storage.ts     localStorage wrappers that never throw
         ui.ts          Shared buttons, sliders, side panels, Home button
       piano/           Keyboard, voices, chords, Learn, Note Rain, recording, MIDI
       drums/           Kit art, synthesised sounds, backing beats
-      guitar/          Neck, plucked-string synth, chord shapes, strum patterns
+      guitar/          Neck, recorded acoustic + modelled electric strings, chord shapes, strum patterns
       games/
         games.ts       The game list
         play.ts        Shared frame for little games: Home, sounds, confetti
         *-logic.ts     Game rules with no drawing, covered by unit tests
         *-art.ts       Pre-rendered sprites
     public/            Icons, the share image (og.png), piano samples
-    scripts/           Browser checks, deploy and image generators
+    scripts/           Browser checks, deploy, Android build and image generators
+    android/           The Android app (see Android app above)
     tests/             Unit tests for all pure logic
 
 ## How things work
@@ -86,7 +103,7 @@ To watch a browser check run in a visible Chrome window, which the owner prefers
 
 **Viewport.** `viewport-fit=cover` is removed at startup unless the app is installed, so a browser page stays clear of the browser's own bars.
 
-**Sound.** All sound is generated in the app except the grand piano, which uses 30 MP3 samples. Connect to `getEngine().input`, and create audio inside a tap. Timed playback must use the audio clock, so that hiding the app pauses it.
+**Sound.** All sound is generated in the app except the grand piano (30 MP3 samples) and the Acoustic, Classical and 12-String guitars (12 short samples in `public/samples/guitar`, made by `scripts/guitar-samples.sh`, about 200 KB). Recorded notes load through `SampleSet` in `core/samples.ts`; the guitar falls back to its string model until they arrive. Connect to `getEngine().input`, and create audio inside a tap. Timed playback must use the audio clock, so that hiding the app pauses it.
 
 **Offline.** `vite-plugin-pwa` precaches everything in the build, including the samples. Saved recordings, scores and imported songs live in that device's localStorage and do not sync.
 

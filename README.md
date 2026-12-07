@@ -11,6 +11,7 @@ Live at https://playbox.ostris.net
     npm test           # unit tests
     npm run check      # build, unit tests and every browser check
     npm run deploy     # checks everything, then publishes
+    npm run android    # builds the Android app (APK); needs the Android SDK and a JDK
 
 Browser checks also need `npx playwright install chromium webkit` the first time.
 
@@ -21,5 +22,7 @@ Drums and each game are modules. Write a function that fills `root` and returns 
 ## Credits
 
 Amar Shonar Bangla: words and music by Rabindranath Tagore, melody adapted from Gagan Harkara. Notes read from the score typeset by Johan Schoone on Cantorion (CC BY-SA 3.0).
+
+Acoustic guitar sound: guitar-acoustic samples from tonejs-instruments by Nicholaus Brosowsky, licensed CC BY 3.0, trimmed by `scripts/guitar-samples.sh`.
 
 Piano sound: Salamander Grand Piano by Alexander Holm, licensed CC BY 3.0, converted to MP3 by the `@audio-samples/piano-mp3-velocity9` package (MIT).

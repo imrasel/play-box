@@ -256,6 +256,7 @@ export function mountGuitar(root: HTMLElement, goHome: () => void) {
       }),
       slider('Volume', s.volume, 0, 1, 0.05, (v) => { s.volume = v; engine.setVolume(v); persist(); }),
       slider('Echo (reverb)', s.reverb, 0, 0.6, 0.02, (v) => { s.reverb = v; engine.setReverb(v); persist(); }),
+      h('p', { class: 'small' }, 'Acoustic guitar sound: tonejs-instruments by Nicholaus Brosowsky (CC BY 3.0).'),
     ));
   }
 

@@ -38,4 +38,19 @@ export const MODULES: Module[] = [
     id, title: id, emoji: '', color: '', hidden: true,
     mount: (root: HTMLElement) => mount(root, () => { location.hash = 'games'; }),
   })),
+  // Dev only: still shots for choosing Blaster's look (src/blaster/*). Never in a build.
+  ...(import.meta.env.DEV ? ([
+    ['blaster-preview', () => import('./blaster/preview').then((m) => m.mountBlasterPreview)],
+    ['blaster-real', () => import('./blaster/real').then((m) => m.mountBlasterReal)],
+    ['blaster-swamp', () => import('./blaster/swamp').then((m) => m.mountBlasterSwamp)],
+    ['blaster-desert', () => import('./blaster/desert').then((m) => m.mountBlasterDesert)],
+    ['blaster-snow', () => import('./blaster/snow').then((m) => m.mountBlasterSnow)],
+  ] as [string, () => Promise<(root: HTMLElement) => (() => void) | Promise<() => void>>][]).map(([id, get]) => ({
+    id, title: '', emoji: '', color: '', hidden: true,
+    mount: (root: HTMLElement) => {
+      let stop: (() => void) | undefined;
+      void get().then(async (mount) => { stop = await mount(root); });
+      return () => stop?.();
+    },
+  })) : []),
 ];

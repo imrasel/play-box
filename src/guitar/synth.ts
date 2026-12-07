@@ -1,15 +1,24 @@
 import type { AudioEngine } from '../core/audio';
+import { SampleSet } from '../core/samples';
 
+// `recorded` guitars play real acoustic guitar notes; the electrics use the string model below.
 export const GUITARS = [
-  { id: 'acoustic', name: 'Acoustic', seconds: 2.6, damping: 0.996 },
-  { id: 'classical', name: 'Classical', seconds: 2.2, damping: 0.993 },
-  { id: 'twelve', name: '12-String', seconds: 3, damping: 0.997 },
-  { id: 'electric', name: 'Clean Electric', seconds: 3.6, damping: 0.9985 },
-  { id: 'rock', name: 'Rock Electric', seconds: 3.6, damping: 0.999 },
+  { id: 'acoustic', name: 'Acoustic', seconds: 2.6, damping: 0.996, recorded: true },
+  { id: 'classical', name: 'Classical', seconds: 2.2, damping: 0.993, recorded: true },
+  { id: 'twelve', name: '12-String', seconds: 3, damping: 0.997, recorded: true },
+  { id: 'electric', name: 'Clean Electric', seconds: 3.6, damping: 0.9985, recorded: false },
+  { id: 'rock', name: 'Rock Electric', seconds: 3.6, damping: 0.999, recorded: false },
 ] as const;
 export type GuitarVoice = (typeof GUITARS)[number]['id'];
 
-const TWELVE_OCTAVE_STRINGS = 4; // only the four thick courses are doubled an octave up
+const TWELVE_OCTAVE_STRINGS = 4;
+
+/** Steel-string acoustic, one note every 3 semitones (see scripts/guitar-samples.sh). */
+const ACOUSTIC = new SampleSet('guitar', [
+  ['E2', 40], ['G2', 43], ['As2', 46], ['Cs3', 49], ['E3', 52], ['G3', 55],
+  ['As3', 58], ['Cs4', 61], ['E4', 64], ['G4', 67], ['As4', 70], ['Cs5', 73],
+]);
+const RECORDED_LEVEL = 0.8; // only the four thick courses are doubled an octave up
 
 /** Each pass averages with the following sample, so the loop is half a sample short of `period`. */
 export const loopPeriod = (period: number) => period - 0.5;
@@ -48,6 +57,7 @@ export class GuitarSynth {
     this.bus = engine.ctx.createGain();
     this.bus.gain.value = 0.42; // six strings ringing together must not clip
     this.bus.connect(engine.input);
+    void ACOUSTIC.load(engine.ctx);
   }
 
   destroy() {
@@ -83,11 +93,13 @@ export class GuitarSynth {
       input = filter('lowpass', 3200, 1.4);
       input.connect(this.bus);
     } else if (voice === 'classical') {
-      const warm = filter('lowpass', 2300, 0.7);
+      // Nylon strings: the steel recordings with the shine taken off and a rounder low end.
+      const warm = filter('lowpass', 2600, 0.6);
       input = warm;
-      warm.connect(filter('peaking', 200, 0.9, 6)).connect(this.bus);
+      warm.connect(filter('peaking', 180, 0.8, 3)).connect(this.bus);
     } else {
-      input = filter('peaking', 220, 0.9, 7);
+      // The recordings already carry a real wooden body; just a touch of sparkle.
+      input = filter('highshelf', 4000, 0.7, 2);
       input.connect(this.bus);
     }
     this.chains.set(voice, input);
@@ -120,14 +132,27 @@ export class GuitarSynth {
     if (muted) gain.gain.setTargetAtTime(0, when + 0.012, 0.014); // a chuck: the hand kills it at once
     gain.connect(this.chain(this.voice));
 
+    const recorded = GUITARS.find((g) => g.id === this.voice)!.recorded;
     const start = (note: number, level: number) => {
-      const { buffer, rate } = this.note(note);
+      const real = recorded ? ACOUSTIC.find(note) : null; // null while the recordings load
+      const { buffer, rate } = real ?? this.note(note);
       const src = c.createBufferSource();
       src.buffer = buffer;
       src.playbackRate.value = rate;
+      if (real) src.detune.value = (Math.random() - 0.5) * 6; // no two plucks exactly alike
       const mix = c.createGain();
-      mix.gain.value = level;
-      src.connect(mix).connect(gain);
+      mix.gain.value = real ? level * RECORDED_LEVEL : level;
+      let tail: AudioNode = mix;
+      if (real) {
+        // A soft touch sounds darker than a hard one, as on a real string.
+        const tone = c.createBiquadFilter();
+        tone.type = 'lowpass';
+        tone.frequency.value = 1500 + vel * 9000;
+        mix.connect(tone);
+        tail = tone;
+      }
+      src.connect(mix);
+      tail.connect(gain);
       src.start(when);
     };
     start(midi, 1);
